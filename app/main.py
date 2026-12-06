@@ -18,12 +18,15 @@ from .engine import (
     parse_groups_text,
     parse_plan_text,
 )
+from .recovery import plan_recovery
 
 DATA_ROOT = Path(os.environ.get("MPI_DATA_ROOT", "/data")).resolve()
 _RANK_FILE = re.compile(r"^rank_(?P<id>[A-Za-z0-9_\-\.]+)\.txt$")
 
 
 class CallItem(BaseModel):
+    # 续跑请求会携带原计划行号 line 作为额外字段；默认 extra="ignore" 会丢弃它，
+    # 不参与校验、也不会污染“数组下标即行号”的合成解析。
     type: str = Field(..., description="IBARRIER 或 WAIT（可带 MPI_ 前缀）")
     group: Optional[str] = Field(None, description="IBARRIER 的通信组")
     handle: str = Field(..., description="IBARRIER 产生的句柄，或 WAIT 引用的句柄")
@@ -35,6 +38,19 @@ class AnalyzeRequest(BaseModel):
     )
     plans: Dict[str, List[CallItem]] = Field(
         ..., description="每个 rank 的调用顺序，数组下标即行号（从 1 开始）"
+    )
+
+
+class RecoveryRequest(BaseModel):
+    groups: Dict[str, List[str]] = Field(
+        ..., description="通信组成员表：组名 -> 成员 rank 列表（沿用原分析请求）"
+    )
+    plans: Dict[str, List[CallItem]] = Field(
+        ..., description="每个 rank 的原调用计划（沿用原分析请求，数组下标即行号）"
+    )
+    snapshots: Dict[str, List[int]] = Field(
+        ...,
+        description="每个 rank 已落盘的快照位置，以已执行的调用数表示（计划前缀长度，0=从头）",
     )
 
 
@@ -142,6 +158,27 @@ def analyze_dir(path: str = Form(..., description="DATA_ROOT 下的子目录名"
         raise HTTPException(status_code=422,
                             detail={"error": f"目录 {candidate} 下没有 rank_*.txt"})
     return _run_analysis(groups, plans, from_files=True)
+
+
+@app.post("/api/recovery/plan")
+def recovery_plan(req: RecoveryRequest) -> dict:
+    """中断恢复规划：为每个 rank 选出能一起恢复的最晚快照并生成续跑请求。
+
+    成功返回 ``recoverable``：选中快照、可直接提交 ``/api/analyze`` 的续跑请求
+    （每条调用带原行号 ``line``）、被剔除的空等 WAIT 与回退过程；
+    无共同恢复点时返回 ``no_recovery_point`` 及受影响的 rank/通信组和原因。
+    """
+    if not req.groups:
+        raise HTTPException(status_code=422, detail={"error": "通信组成员表为空"})
+    groups = {gid: list(dict.fromkeys(members)) for gid, members in req.groups.items()}
+    raw = {rank: [item.model_dump() for item in ops]
+           for rank, ops in req.plans.items()}
+    try:
+        # 先复用原解析链做完整输入校验，非法计划仍按原约定返回 422（带 rank/line）。
+        plan_ops = build_plans_from_ops(groups, raw)
+        return plan_recovery(groups, plan_ops, dict(req.snapshots))
+    except EngineError as exc:
+        raise HTTPException(status_code=422, detail=exc.to_detail()) from exc
 
 
 @app.exception_handler(EngineError)

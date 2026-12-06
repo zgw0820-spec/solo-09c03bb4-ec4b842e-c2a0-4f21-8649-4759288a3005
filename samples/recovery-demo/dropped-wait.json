@@ -1,0 +1,25 @@
+{
+  "_comment": "非法快照 + 空等 WAIT 剔除演示：r0 在位置4的快照有在途请求（h1 已发起未等）被判非法；两个 rank 最终都回退到位置2。后缀第4行 WAIT h0 引用快照前已等完的句柄，续跑时剔除并在 dropped_waits 中标注原行号。",
+  "groups": {
+    "G0": ["r0", "r1"]
+  },
+  "plans": {
+    "r0": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G0", "handle": "h1"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "WAIT", "handle": "h1"}
+    ],
+    "r1": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G0", "handle": "h1"},
+      {"type": "WAIT", "handle": "h1"}
+    ]
+  },
+  "snapshots": {
+    "r0": [2, 4],
+    "r1": [2, 4]
+  }
+}

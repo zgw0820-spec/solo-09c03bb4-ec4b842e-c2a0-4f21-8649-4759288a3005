@@ -1,0 +1,36 @@
+{
+  "_comment": "跨组级联回退演示：G0(r0,r1)、G1(r1,r2)。r0 只能回到 G0 第1轮后，r1 最新快照在两轮之后，r2 在 G1 两轮之后；规划器先把 r1 从快照8回退到4，再沿 G1 把 r2 从4回退到2。续跑请求回提 /api/analyze 可完整跑完。",
+  "groups": {
+    "G0": ["r0", "r1"],
+    "G1": ["r1", "r2"]
+  },
+  "plans": {
+    "r0": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G0", "handle": "h1"},
+      {"type": "WAIT", "handle": "h1"}
+    ],
+    "r1": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G1", "handle": "h1"},
+      {"type": "WAIT", "handle": "h1"},
+      {"type": "IBARRIER", "group": "G0", "handle": "h2"},
+      {"type": "WAIT", "handle": "h2"},
+      {"type": "IBARRIER", "group": "G1", "handle": "h3"},
+      {"type": "WAIT", "handle": "h3"}
+    ],
+    "r2": [
+      {"type": "IBARRIER", "group": "G1", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G1", "handle": "h1"},
+      {"type": "WAIT", "handle": "h1"}
+    ]
+  },
+  "snapshots": {
+    "r0": [2],
+    "r1": [4, 8],
+    "r2": [2, 4]
+  }
+}

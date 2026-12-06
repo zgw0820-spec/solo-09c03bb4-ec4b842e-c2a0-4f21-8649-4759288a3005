@@ -1,0 +1,22 @@
+{
+  "_comment": "无解演示：G0(r0,r1)。r0 唯一可用快照在第1轮完成后（位置2），r1 只落盘了两轮全完成的快照（位置4），没有只完成第1轮的快照可回退，共同恢复点不存在。",
+  "groups": {
+    "G0": ["r0", "r1"]
+  },
+  "plans": {
+    "r0": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"}
+    ],
+    "r1": [
+      {"type": "IBARRIER", "group": "G0", "handle": "h0"},
+      {"type": "WAIT", "handle": "h0"},
+      {"type": "IBARRIER", "group": "G0", "handle": "h1"},
+      {"type": "WAIT", "handle": "h1"}
+    ]
+  },
+  "snapshots": {
+    "r0": [2],
+    "r1": [4]
+  }
+}
