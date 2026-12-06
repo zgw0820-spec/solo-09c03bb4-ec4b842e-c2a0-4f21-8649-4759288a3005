@@ -1,0 +1,2 @@
+IBARRIER G0 h0
+WAIT h0

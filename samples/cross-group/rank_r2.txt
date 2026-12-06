@@ -1,0 +1,5 @@
+# r2 发起 G2 第 1 轮后等待 r0，形成 r0->r1->r2->r0 跨组互等环
+IBARRIER G2 h0
+WAIT h0
+IBARRIER G1 h1
+WAIT h1

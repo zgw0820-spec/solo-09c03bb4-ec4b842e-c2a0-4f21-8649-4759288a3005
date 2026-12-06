@@ -1,0 +1,5 @@
+# r1 发起 G1 第 1 轮后等待 r2
+IBARRIER G1 h0
+WAIT h0
+IBARRIER G0 h1
+WAIT h1

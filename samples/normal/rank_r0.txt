@@ -1,0 +1,5 @@
+# rank r0 对 G0 连续参与两轮 barrier
+IBARRIER G0 h0
+WAIT h0
+IBARRIER G0 h1
+WAIT h1
